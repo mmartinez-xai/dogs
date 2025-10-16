@@ -3,13 +3,470 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Blank Three.js Project</title>
+    <title>Forest Dog Adventure</title>
     <style>
-        body { margin: 0; }
-        canvas { display: block; }
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            background: linear-gradient(to bottom, #2a2a2a, #1a1a1a);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            font-family: 'Arial', sans-serif;
+            color: #ffffff;
+        }
+        
+        #gameCanvas {
+            border: 4px solid #444;
+            box-shadow: 0 0 30px rgba(0, 0, 0, 0.8);
+            background: #f5f5f5;
+            image-rendering: crisp-edges;
+        }
+        
+        .title {
+            font-size: 48px;
+            margin-bottom: 20px;
+            text-shadow: 3px 3px 6px rgba(0, 0, 0, 0.8);
+            font-weight: bold;
+            letter-spacing: 2px;
+        }
+        
+        .controls {
+            margin-top: 20px;
+            text-align: center;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 20px 40px;
+            border-radius: 10px;
+            border: 2px solid #666;
+        }
+        
+        .controls h3 {
+            margin-bottom: 10px;
+            font-size: 24px;
+        }
+        
+        .controls p {
+            margin: 8px 0;
+            font-size: 16px;
+            color: #ddd;
+        }
+        
+        .key {
+            display: inline-block;
+            background: #ffffff;
+            color: #000;
+            padding: 5px 12px;
+            border-radius: 4px;
+            font-weight: bold;
+            margin: 0 3px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        #imageUpload {
+            position: fixed;
+            top: 10px;
+            right: 10px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 15px;
+            border-radius: 8px;
+            border: 2px solid #666;
+            font-size: 12px;
+        }
+
+        #imageUpload input {
+            display: block;
+            margin: 5px 0;
+            font-size: 11px;
+        }
+
+        #imageUpload label {
+            display: block;
+            margin-top: 10px;
+            margin-bottom: 5px;
+            color: #aaa;
+        }
     </style>
 </head>
 <body>
-    <script type="module" src="src/main.js"></script>
+    <div id="imageUpload">
+        <strong>Optional: Upload Images</strong>
+        <label>Background:</label>
+        <input type="file" id="bgUpload" accept="image/*">
+        <label>Dog Character:</label>
+        <input type="file" id="dogUpload" accept="image/*">
+    </div>
+
+    <h1 class="title">🌲 Forest Dog Adventure 🐕</h1>
+    <canvas id="gameCanvas" width="1200" height="600"></canvas>
+    <div class="controls">
+        <h3>Controls</h3>
+        <p><span class="key">←</span> <span class="key">→</span> or <span class="key">A</span> <span class="key">D</span> Move</p>
+        <p><span class="key">SPACE</span> Jump</p>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Game constants
+        const GRAVITY = 0.6;
+        const JUMP_FORCE = -15;
+        const MOVE_SPEED = 5;
+        const GROUND_LEVEL = canvas.height - 120;
+
+        // Create stylized background procedurally
+        function createStylizedBackground() {
+            const bgCanvas = document.createElement('canvas');
+            bgCanvas.width = canvas.width;
+            bgCanvas.height = canvas.height;
+            const bgCtx = bgCanvas.getContext('2d');
+
+            // Sky gradient
+            const gradient = bgCtx.createLinearGradient(0, 0, 0, canvas.height);
+            gradient.addColorStop(0, '#e8e8e8');
+            gradient.addColorStop(1, '#a8a8a8');
+            bgCtx.fillStyle = gradient;
+            bgCtx.fillRect(0, 0, bgCanvas.width, bgCanvas.height);
+
+            // Draw stylized trees
+            function drawTree(x, y, scale, darkness) {
+                bgCtx.save();
+                bgCtx.translate(x, y);
+                bgCtx.scale(scale, scale);
+                
+                const gray = Math.floor(50 + darkness * 150);
+                bgCtx.fillStyle = `rgb(${gray}, ${gray}, ${gray})`;
+                
+                // Trunk
+                bgCtx.fillRect(-8, 0, 16, 80);
+                
+                // Branches
+                bgCtx.beginPath();
+                bgCtx.moveTo(-40, 80);
+                bgCtx.lineTo(-10, 40);
+                bgCtx.lineTo(-30, 40);
+                bgCtx.lineTo(-5, 10);
+                bgCtx.lineTo(-20, 10);
+                bgCtx.lineTo(0, -20);
+                bgCtx.lineTo(20, 10);
+                bgCtx.lineTo(5, 10);
+                bgCtx.lineTo(30, 40);
+                bgCtx.lineTo(10, 40);
+                bgCtx.lineTo(40, 80);
+                bgCtx.closePath();
+                bgCtx.fill();
+                
+                // Add texture lines
+                bgCtx.strokeStyle = `rgb(${gray - 30}, ${gray - 30}, ${gray - 30})`;
+                bgCtx.lineWidth = 2;
+                for (let i = 0; i < 5; i++) {
+                    bgCtx.beginPath();
+                    bgCtx.moveTo(-6, i * 15);
+                    bgCtx.lineTo(-6, i * 15 + 10);
+                    bgCtx.stroke();
+                }
+                
+                bgCtx.restore();
+            }
+
+            // Background trees (lighter)
+            drawTree(200, 350, 1.2, 0.6);
+            drawTree(400, 370, 1.0, 0.7);
+            drawTree(700, 340, 1.3, 0.65);
+            drawTree(950, 360, 1.1, 0.7);
+
+            // Foreground trees (darker)
+            drawTree(100, 320, 1.5, 0.2);
+            drawTree(600, 300, 1.6, 0.15);
+            drawTree(1000, 310, 1.5, 0.2);
+
+            // Ground foliage
+            bgCtx.fillStyle = '#666';
+            for (let i = 0; i < 30; i++) {
+                const x = Math.random() * canvas.width;
+                const y = GROUND_LEVEL + 80 + Math.random() * 40;
+                const size = 10 + Math.random() * 20;
+                bgCtx.beginPath();
+                bgCtx.ellipse(x, y, size, size / 2, 0, 0, Math.PI * 2);
+                bgCtx.fill();
+            }
+
+            return bgCanvas;
+        }
+
+        // Create stylized dog character
+        function createStylizedDog() {
+            const dogCanvas = document.createElement('canvas');
+            dogCanvas.width = 200;
+            dogCanvas.height = 200;
+            const dogCtx = dogCanvas.getContext('2d');
+
+            // Draw dog body
+            dogCtx.fillStyle = '#ffffff';
+            dogCtx.strokeStyle = '#000000';
+            dogCtx.lineWidth = 3;
+
+            // Body
+            dogCtx.beginPath();
+            dogCtx.ellipse(100, 120, 50, 35, 0, 0, Math.PI * 2);
+            dogCtx.fill();
+            dogCtx.stroke();
+
+            // Head
+            dogCtx.beginPath();
+            dogCtx.arc(130, 90, 35, 0, Math.PI * 2);
+            dogCtx.fill();
+            dogCtx.stroke();
+
+            // Ear (left)
+            dogCtx.beginPath();
+            dogCtx.ellipse(115, 70, 12, 25, -0.3, 0, Math.PI * 2);
+            dogCtx.fill();
+            dogCtx.stroke();
+
+            // Snout
+            dogCtx.beginPath();
+            dogCtx.ellipse(150, 95, 15, 12, 0, 0, Math.PI * 2);
+            dogCtx.fill();
+            dogCtx.stroke();
+
+            // Nose
+            dogCtx.fillStyle = '#000000';
+            dogCtx.beginPath();
+            dogCtx.arc(160, 95, 5, 0, Math.PI * 2);
+            dogCtx.fill();
+
+            // Eye
+            dogCtx.fillStyle = '#ffffff';
+            dogCtx.strokeStyle = '#000000';
+            dogCtx.lineWidth = 3;
+            dogCtx.beginPath();
+            dogCtx.arc(135, 85, 12, 0, Math.PI * 2);
+            dogCtx.fill();
+            dogCtx.stroke();
+
+            // Pupil
+            dogCtx.fillStyle = '#000000';
+            dogCtx.beginPath();
+            dogCtx.arc(137, 85, 5, 0, Math.PI * 2);
+            dogCtx.fill();
+
+            // Legs
+            dogCtx.strokeStyle = '#000000';
+            dogCtx.lineWidth = 8;
+            dogCtx.lineCap = 'round';
+
+            // Front legs
+            dogCtx.beginPath();
+            dogCtx.moveTo(80, 145);
+            dogCtx.lineTo(80, 175);
+            dogCtx.stroke();
+
+            dogCtx.beginPath();
+            dogCtx.moveTo(100, 145);
+            dogCtx.lineTo(100, 175);
+            dogCtx.stroke();
+
+            // Back legs
+            dogCtx.beginPath();
+            dogCtx.moveTo(115, 145);
+            dogCtx.lineTo(115, 175);
+            dogCtx.stroke();
+
+            // Tail
+            dogCtx.lineWidth = 6;
+            dogCtx.beginPath();
+            dogCtx.moveTo(55, 110);
+            dogCtx.quadraticCurveTo(40, 100, 35, 85);
+            dogCtx.stroke();
+
+            return dogCanvas;
+        }
+
+        // Load images
+        let bgImg = createStylizedBackground();
+        let dogImg = createStylizedDog();
+        let gameReady = true;
+
+        // File upload handlers
+        document.getElementById('bgUpload').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        bgImg = img;
+                    };
+                    img.src = event.target.result;
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        document.getElementById('dogUpload').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        dogImg = img;
+                    };
+                    img.src = event.target.result;
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        // Player object
+        const player = {
+            x: 100,
+            y: GROUND_LEVEL,
+            width: 100,
+            height: 100,
+            velocityX: 0,
+            velocityY: 0,
+            isJumping: false,
+            direction: 1,
+            scale: 1
+        };
+
+        // Keyboard state
+        const keys = {};
+
+        // Event listeners
+        document.addEventListener('keydown', (e) => {
+            keys[e.code] = true;
+            
+            if (e.code === 'Space' && !player.isJumping) {
+                player.velocityY = JUMP_FORCE;
+                player.isJumping = true;
+            }
+        });
+
+        document.addEventListener('keyup', (e) => {
+            keys[e.code] = false;
+        });
+
+        // Parallax background
+        let bgX1 = 0;
+        let bgX2 = canvas.width;
+
+        function update() {
+            // Horizontal movement
+            player.velocityX = 0;
+            
+            if (keys['ArrowLeft'] || keys['KeyA']) {
+                player.velocityX = -MOVE_SPEED;
+                player.direction = -1;
+            }
+            if (keys['ArrowRight'] || keys['KeyD']) {
+                player.velocityX = MOVE_SPEED;
+                player.direction = 1;
+            }
+
+            // Apply horizontal velocity
+            player.x += player.velocityX;
+
+            // Boundary checking
+            if (player.x < 0) player.x = 0;
+            if (player.x + player.width > canvas.width) {
+                player.x = canvas.width - player.width;
+            }
+
+            // Apply gravity
+            player.velocityY += GRAVITY;
+            player.y += player.velocityY;
+
+            // Ground collision
+            if (player.y >= GROUND_LEVEL) {
+                player.y = GROUND_LEVEL;
+                player.velocityY = 0;
+                player.isJumping = false;
+            }
+
+            // Scroll background
+            if (player.velocityX !== 0) {
+                bgX1 -= player.velocityX * 0.3;
+                bgX2 -= player.velocityX * 0.3;
+
+                if (bgX1 <= -canvas.width) bgX1 = canvas.width;
+                if (bgX2 <= -canvas.width) bgX2 = canvas.width;
+                if (bgX1 >= canvas.width) bgX1 = -canvas.width;
+                if (bgX2 >= canvas.width) bgX2 = -canvas.width;
+            }
+        }
+
+        function draw() {
+            // Clear canvas
+            ctx.fillStyle = '#f5f5f5';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Draw parallax background
+            ctx.save();
+            ctx.globalAlpha = 0.9;
+            ctx.drawImage(bgImg, bgX1, 0, canvas.width, canvas.height);
+            ctx.drawImage(bgImg, bgX2, 0, canvas.width, canvas.height);
+            ctx.restore();
+
+            // Draw ground
+            ctx.strokeStyle = '#333';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(0, GROUND_LEVEL + player.height);
+            ctx.lineTo(canvas.width, GROUND_LEVEL + player.height);
+            ctx.stroke();
+
+            // Add ground shadow
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.1)';
+            ctx.fillRect(0, GROUND_LEVEL + player.height, canvas.width, canvas.height);
+
+            // Draw player
+            ctx.save();
+            ctx.translate(player.x + player.width / 2, player.y + player.height / 2);
+            ctx.scale(player.direction * player.scale, player.scale);
+            
+            ctx.drawImage(
+                dogImg,
+                -player.width / 2,
+                -player.height / 2,
+                player.width,
+                player.height
+            );
+            ctx.restore();
+
+            // Jump shadow
+            if (player.isJumping) {
+                const shadowY = GROUND_LEVEL + player.height;
+                const shadowSize = 40 - (player.y - GROUND_LEVEL) / 10;
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+                ctx.beginPath();
+                ctx.ellipse(
+                    player.x + player.width / 2,
+                    shadowY + 10,
+                    Math.max(shadowSize, 10),
+                    Math.max(shadowSize / 2, 5),
+                    0, 0, Math.PI * 2
+                );
+                ctx.fill();
+            }
+        }
+
+        function gameLoop() {
+            update();
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Start game
+        gameLoop();
+    </script>
 </body>
 </html>
